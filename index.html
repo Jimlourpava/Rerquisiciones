@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Requisiciones — GTC</title>
+<style>
+  :root {
+    --azul:    #1a3a6b;
+    --azul2:   #2356a8;
+    --verde:   #1a7a4a;
+    --naranja: #c96a00;
+    --rojo:    #b52020;
+    --gris:    #6b7280;
+    --bg:      #f4f6fa;
+    --card:    #ffffff;
+    --borde:   #dde3ef;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: #1a1a2e; font-size: 14px; }
+
+  /* HEADER */
+  header {
+    background: var(--azul);
+    color: #fff;
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25);
+    position: sticky; top: 0; z-index: 100;
+  }
+  header .logo { font-size: 22px; font-weight: 800; letter-spacing: 1px; color: #fff; }
+  header h1 { font-size: 16px; font-weight: 600; opacity: .92; }
+  header .spacer { flex: 1; }
+  header .gen { font-size: 11px; opacity: .65; }
+  .btn-cargar {
+    background: #fff; color: var(--azul); border: none;
+    padding: 7px 16px; border-radius: 6px; font-weight: 700;
+    cursor: pointer; font-size: 13px; transition: .15s;
+  }
+  .btn-cargar:hover { background: #e8efff; }
+
+  /* MAIN */
+  main { max-width: 1400px; margin: 0 auto; padding: 20px 24px; }
+
+  /* KPIs */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .kpi {
+    background: var(--card); border-radius: 10px; padding: 16px 18px;
+    border: 1px solid var(--borde); box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    text-align: center;
+  }
+  .kpi .num { font-size: 32px; font-weight: 800; line-height: 1; }
+  .kpi .lbl { font-size: 11px; color: var(--gris); margin-top: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+  .kpi.total .num  { color: var(--azul2); }
+  .kpi.radicada .num { color: var(--gris); }
+  .kpi.revision .num { color: var(--naranja); }
+  .kpi.aprobada .num { color: var(--verde); }
+  .kpi.compras  .num { color: #7c3aed; }
+  .kpi.entregada .num { color: #0891b2; }
+  .kpi.rechazada .num { color: var(--rojo); }
+  .kpi.items    .num { color: #374151; }
+
+  /* FILTROS */
+  .filtros {
+    background: var(--card); border-radius: 10px; padding: 14px 18px;
+    border: 1px solid var(--borde); margin-bottom: 18px;
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+  }
+  .filtros label { font-size: 11px; font-weight: 700; color: var(--gris); display: block; margin-bottom: 4px; text-transform: uppercase; }
+  .filtros select, .filtros input {
+    border: 1px solid var(--borde); border-radius: 6px;
+    padding: 7px 10px; font-size: 13px; background: #f8fafc;
+    min-width: 160px;
+  }
+  .filtros select:focus, .filtros input:focus { outline: 2px solid var(--azul2); }
+  .btn-reset { background: #f1f5f9; border: 1px solid var(--borde); border-radius: 6px; padding: 7px 14px; cursor: pointer; font-size: 12px; color: var(--gris); font-weight: 600; }
+  .btn-reset:hover { background: #e2e8f0; }
+
+  /* TABLA */
+  .tabla-wrap { background: var(--card); border-radius: 10px; border: 1px solid var(--borde); overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  table { width: 100%; border-collapse: collapse; }
+  thead { background: var(--azul); color: #fff; }
+  thead th { padding: 11px 12px; text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
+  tbody tr { border-bottom: 1px solid var(--borde); transition: background .1s; cursor: pointer; }
+  tbody tr:hover { background: #f0f4ff; }
+  tbody td { padding: 10px 12px; vertical-align: middle; }
+  .consecutivo { font-weight: 700; color: var(--azul2); font-size: 13px; }
+  .solicitante  { font-weight: 600; }
+  .items-count  { text-align: center; font-weight: 700; }
+
+  /* BADGE ESTADO */
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 700; white-space: nowrap;
+  }
+  .badge-Radicada    { background: #f1f5f9; color: #475569; }
+  .badge-En\ Revisión { background: #fff7ed; color: #c2410c; }
+  .badge-Aprobada    { background: #ecfdf5; color: #065f46; }
+  .badge-En\ Compras { background: #f5f3ff; color: #5b21b6; }
+  .badge-Entregada   { background: #ecfeff; color: #0e7490; }
+  .badge-Rechazada   { background: #fff1f2; color: #9f1239; }
+
+  /* SELECT ESTADO inline */
+  .sel-estado {
+    border: 1px solid var(--borde); border-radius: 5px;
+    padding: 4px 8px; font-size: 12px; font-weight: 600;
+    background: #f8fafc; cursor: pointer;
+  }
+
+  /* MODAL DETALLE */
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 200; align-items: center; justify-content: center; }
+  .overlay.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 14px; width: 92%; max-width: 860px;
+    max-height: 88vh; overflow-y: auto; padding: 28px 30px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.25);
+  }
+  .modal h2 { color: var(--azul); font-size: 18px; margin-bottom: 4px; }
+  .modal .sub { color: var(--gris); font-size: 12px; margin-bottom: 20px; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px 20px; margin-bottom: 20px; }
+  .info-grid .campo label { font-size: 10px; font-weight: 700; color: var(--gris); text-transform: uppercase; display: block; margin-bottom: 2px; }
+  .info-grid .campo span { font-size: 13px; font-weight: 600; }
+  .modal-seccion { font-weight: 700; font-size: 12px; text-transform: uppercase; color: var(--gris); border-top: 1px solid var(--borde); padding-top: 14px; margin: 14px 0 10px; }
+  .modal table { font-size: 12px; }
+  .modal thead th { font-size: 10px; padding: 8px 10px; }
+  .modal tbody td { padding: 7px 10px; }
+  .modal-acciones { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; align-items: center; }
+  .modal-acciones label { font-size: 11px; font-weight: 700; color: var(--gris); text-transform: uppercase; }
+  .modal-acciones select, .modal-acciones input { border: 1px solid var(--borde); border-radius: 6px; padding: 7px 10px; font-size: 13px; }
+  textarea { border: 1px solid var(--borde); border-radius: 6px; padding: 8px 10px; font-size: 12px; width: 100%; resize: vertical; }
+  .btn-guardar { background: var(--azul); color: #fff; border: none; border-radius: 7px; padding: 9px 22px; font-weight: 700; cursor: pointer; font-size: 13px; }
+  .btn-guardar:hover { background: var(--azul2); }
+  .btn-cerrar { background: #f1f5f9; color: #374151; border: none; border-radius: 7px; padding: 9px 16px; font-weight: 600; cursor: pointer; font-size: 13px; margin-left: auto; }
+  .btn-cerrar:hover { background: #e2e8f0; }
+
+  /* AVISO CARGA */
+  .aviso {
+    text-align: center; padding: 60px 20px; color: var(--gris);
+  }
+  .aviso .icon { font-size: 52px; margin-bottom: 16px; }
+  .aviso p { font-size: 14px; max-width: 440px; margin: 0 auto; line-height: 1.6; }
+  .aviso code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+
+  /* EXPORTAR */
+  .acciones-top { display: flex; gap: 10px; justify-content: flex-end; margin-bottom: 12px; }
+  .btn-export { background: var(--verde); color: #fff; border: none; border-radius: 6px; padding: 7px 16px; cursor: pointer; font-size: 12px; font-weight: 700; }
+  .btn-export:hover { opacity: .88; }
+
+  @media (max-width: 700px) {
+    .info-grid { grid-template-columns: 1fr 1fr; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">GTC</div>
+  <h1>Control de Requisiciones</h1>
+  <div class="spacer"></div>
+  <span class="gen" id="lbl-generado"></span>
+  <label class="btn-cargar" title="Selecciona el archivo requisiciones.json generado por el script">
+    📂 Cargar JSON
+    <input type="file" id="inp-json" accept=".json" style="display:none">
+  </label>
+</header>
+
+<main>
+
+  <!-- KPIs -->
+  <div class="kpis">
+    <div class="kpi total">    <div class="num" id="k-total">—</div><div class="lbl">Total RQ</div></div>
+    <div class="kpi radicada"> <div class="num" id="k-radicada">—</div><div class="lbl">Radicadas</div></div>
+    <div class="kpi revision"> <div class="num" id="k-revision">—</div><div class="lbl">En Revisión</div></div>
+    <div class="kpi aprobada"> <div class="num" id="k-aprobada">—</div><div class="lbl">Aprobadas</div></div>
+    <div class="kpi compras">  <div class="num" id="k-compras">—</div><div class="lbl">En Compras</div></div>
+    <div class="kpi entregada"><div class="num" id="k-entregada">—</div><div class="lbl">Entregadas</div></div>
+    <div class="kpi rechazada"><div class="num" id="k-rechazada">—</div><div class="lbl">Rechazadas</div></div>
+    <div class="kpi items">    <div class="num" id="k-items">—</div><div class="lbl">Ítems Total</div></div>
+  </div>
+
+  <!-- FILTROS -->
+  <div class="filtros">
+    <div>
+      <label>Buscar</label>
+      <input type="text" id="f-buscar" placeholder="Consecutivo, solicitante, contrato…" oninput="filtrar()">
+    </div>
+    <div>
+      <label>Estado</label>
+      <select id="f-estado" onchange="filtrar()"><option value="">Todos</option></select>
+    </div>
+    <div>
+      <label>Especialidad</label>
+      <select id="f-especialidad" onchange="filtrar()"><option value="">Todas</option></select>
+    </div>
+    <div>
+      <label>Solicitante</label>
+      <select id="f-solicitante" onchange="filtrar()"><option value="">Todos</option></select>
+    </div>
+    <div>
+      <label>Tipo</label>
+      <select id="f-tipo" onchange="filtrar()"><option value="">Todos</option></select>
+    </div>
+    <button class="btn-reset" onclick="resetFiltros()">✕ Limpiar</button>
+  </div>
+
+  <div class="acciones-top">
+    <button class="btn-export" onclick="exportarCSV()">⬇ Exportar CSV</button>
+    <button class="btn-export" style="background:#c96a00" onclick="guardarJSON()">💾 Guardar cambios</button>
+  </div>
+
+  <!-- TABLA -->
+  <div class="tabla-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Consecutivo</th>
+          <th>Fecha RQ</th>
+          <th>Solicitante</th>
+          <th>Especialidad</th>
+          <th>Tipo</th>
+          <th>Contrato</th>
+          <th>Planta</th>
+          <th>Fecha Requerida</th>
+          <th>Ítems</th>
+          <th>Estado</th>
+          <th>Responsable Compras</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="aviso" id="aviso-inicial">
+      <div class="icon">📋</div>
+      <p>Carga el archivo <code>requisiciones.json</code> generado por el script Python<br>usando el botón <strong>📂 Cargar JSON</strong> en la parte superior.</p>
+      <br>
+      <p style="font-size:12px">Si aún no lo tienes, ejecuta en tu terminal:<br>
+      <code>python leer_requisiciones.py /ruta/a/tu/carpeta</code></p>
+    </div>
+  </div>
+
+</main>
+
+<!-- MODAL DETALLE -->
+<div class="overlay" id="overlay" onclick="cerrarModal(event)">
+  <div class="modal" id="modal">
+    <h2 id="m-consecutivo"></h2>
+    <div class="sub" id="m-sub"></div>
+    <div class="info-grid" id="m-info"></div>
+    <div class="modal-seccion">Ítems de la Requisición</div>
+    <div class="tabla-wrap" style="max-height:260px;overflow-y:auto">
+      <table>
+        <thead><tr><th>#</th><th>Descripción</th><th>Unidad</th><th>Cantidad</th><th>Fecha Requerida</th><th>Observación</th></tr></thead>
+        <tbody id="m-items"></tbody>
+      </table>
+    </div>
+    <div class="modal-seccion">Gestión</div>
+    <div class="modal-acciones">
+      <div>
+        <label>Estado</label>
+        <select id="m-estado"></select>
+      </div>
+      <div>
+        <label>Responsable Compras</label>
+        <input type="text" id="m-responsable" placeholder="Nombre responsable">
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <label style="font-size:11px;font-weight:700;color:var(--gris);display:block;margin-bottom:4px;text-transform:uppercase">Notas</label>
+      <textarea id="m-notas" rows="3" placeholder="Observaciones, número de OC, proveedor…"></textarea>
+    </div>
+    <div class="modal-acciones" style="margin-top:14px">
+      <button class="btn-guardar" onclick="guardarModal()">✓ Guardar cambios</button>
+      <button class="btn-cerrar" onclick="cerrarModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let DATA = null;
+let rqActiva = null;
+let filasFiltradas = [];
+
+// ── CARGA JSON ──────────────────────────────────────────────
+document.getElementById('inp-json').addEventListener('change', function(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      DATA = JSON.parse(ev.target.result);
+      inicializar();
+    } catch(err) { alert('Error al leer el JSON: ' + err.message); }
+  };
+  r.readAsText(f);
+});
+
+function inicializar() {
+  document.getElementById('aviso-inicial').style.display = 'none';
+  document.getElementById('lbl-generado').textContent = 'Generado: ' + DATA.generado;
+
+  // Poblar filtros
+  const estados = DATA.estados_disponibles || ['Radicada','En Revisión','Aprobada','En Compras','Entregada','Rechazada'];
+  const selE = document.getElementById('f-estado');
+  selE.innerHTML = '<option value="">Todos</option>';
+  estados.forEach(e => selE.innerHTML += `<option>${e}</option>`);
+
+  poblarFiltro('f-especialidad', [...new Set(DATA.requisiciones.map(r => r.especialidad).filter(Boolean))]);
+  poblarFiltro('f-solicitante',  [...new Set(DATA.requisiciones.map(r => r.solicitante).filter(Boolean))]);
+  poblarFiltro('f-tipo',         [...new Set(DATA.requisiciones.map(r => r.tipo_requerimiento).filter(Boolean))]);
+
+  // Select modal
+  const selM = document.getElementById('m-estado');
+  selM.innerHTML = '';
+  estados.forEach(e => selM.innerHTML += `<option>${e}</option>`);
+
+  filtrar();
+}
+
+function poblarFiltro(id, vals) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = '<option value="">Todos</option>';
+  vals.sort().forEach(v => sel.innerHTML += `<option>${v}</option>`);
+}
+
+// ── FILTRAR Y RENDERIZAR ────────────────────────────────────
+function filtrar() {
+  if (!DATA) return;
+  const buscar = document.getElementById('f-buscar').value.toLowerCase();
+  const estado  = document.getElementById('f-estado').value;
+  const espec   = document.getElementById('f-especialidad').value;
+  const solic   = document.getElementById('f-solicitante').value;
+  const tipo    = document.getElementById('f-tipo').value;
+
+  filasFiltradas = DATA.requisiciones.filter(r => {
+    const txt = (r.consecutivo+r.solicitante+r.contrato+r.planta+r.objeto_contrato).toLowerCase();
+    return (!buscar || txt.includes(buscar))
+        && (!estado  || r.estado === estado)
+        && (!espec   || r.especialidad === espec)
+        && (!solic   || r.solicitante === solic)
+        && (!tipo    || r.tipo_requerimiento === tipo);
+  });
+
+  renderTabla();
+  actualizarKPIs();
+}
+
+function renderTabla() {
+  const tbody = document.getElementById('tbody');
+  if (filasFiltradas.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:30px;color:#9ca3af">Sin resultados</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filasFiltradas.map((r, i) => `
+    <tr onclick="abrirModal('${r.consecutivo}')">
+      <td class="consecutivo">${r.consecutivo}</td>
+      <td>${r.fecha_requisicion || '—'}</td>
+      <td class="solicitante">${r.solicitante || '—'}</td>
+      <td>${r.especialidad || '—'}</td>
+      <td>${r.tipo_requerimiento || '—'}</td>
+      <td>${r.contrato || '—'}</td>
+      <td>${r.planta || '—'}</td>
+      <td>${r.fecha_requerida || '—'}</td>
+      <td class="items-count">${r.total_items}</td>
+      <td onclick="event.stopPropagation()">
+        <select class="sel-estado" onchange="cambiarEstado('${r.consecutivo}', this.value)">
+          ${optsEstado(r.estado)}
+        </select>
+      </td>
+      <td>${r.responsable_compras || '<span style="color:#9ca3af">—</span>'}</td>
+    </tr>`).join('');
+}
+
+function optsEstado(actual) {
+  const estados = ['Radicada','En Revisión','Aprobada','En Compras','Entregada','Rechazada'];
+  return estados.map(e => `<option${e===actual?' selected':''}>${e}</option>`).join('');
+}
+
+function actualizarKPIs() {
+  if (!DATA) return;
+  const all = DATA.requisiciones;
+  const cnt = s => all.filter(r => r.estado === s).length;
+  document.getElementById('k-total').textContent    = all.length;
+  document.getElementById('k-radicada').textContent = cnt('Radicada');
+  document.getElementById('k-revision').textContent = cnt('En Revisión');
+  document.getElementById('k-aprobada').textContent = cnt('Aprobada');
+  document.getElementById('k-compras').textContent  = cnt('En Compras');
+  document.getElementById('k-entregada').textContent= cnt('Entregada');
+  document.getElementById('k-rechazada').textContent= cnt('Rechazada');
+  document.getElementById('k-items').textContent    = all.reduce((s,r) => s + r.total_items, 0);
+}
+
+// ── ESTADO RÁPIDO ───────────────────────────────────────────
+function cambiarEstado(consec, nuevoEstado) {
+  const rq = DATA.requisiciones.find(r => r.consecutivo === consec);
+  if (rq) { rq.estado = nuevoEstado; rq.ultima_actualizacion = ahora(); }
+  actualizarKPIs();
+}
+
+// ── MODAL ───────────────────────────────────────────────────
+function abrirModal(consec) {
+  const rq = DATA.requisiciones.find(r => r.consecutivo === consec);
+  if (!rq) return;
+  rqActiva = rq;
+
+  document.getElementById('m-consecutivo').textContent = rq.consecutivo;
+  document.getElementById('m-sub').textContent = rq.objeto_contrato || '';
+
+  const campos = [
+    ['Solicitante', rq.solicitante], ['Cédula', rq.cedula],
+    ['Fecha RQ', rq.fecha_requisicion], ['Fecha Requerida', rq.fecha_requerida],
+    ['Tipo', rq.tipo_requerimiento], ['Especialidad', rq.especialidad],
+    ['Contrato', rq.contrato], ['ODS', rq.ods],
+    ['Planta', rq.planta], ['Centro Costo', rq.centro_costo],
+    ['CWA', rq.cwa], ['CWP / IWP', (rq.cwp||'')+(rq.iwp?' / '+rq.iwp:'')]
+  ];
+  document.getElementById('m-info').innerHTML = campos.map(([l,v]) =>
+    `<div class="campo"><label>${l}</label><span>${v||'—'}</span></div>`).join('');
+
+  document.getElementById('m-items').innerHTML = (rq.items||[]).map(it =>
+    `<tr><td>${it.item}</td><td>${it.descripcion}</td><td>${it.unidad}</td>
+     <td style="text-align:center;font-weight:700">${it.cantidad}</td>
+     <td>${it.fecha_requerida||'—'}</td><td>${it.observacion||''}</td></tr>`).join('');
+
+  document.getElementById('m-estado').value = rq.estado || 'Radicada';
+  document.getElementById('m-responsable').value = rq.responsable_compras || '';
+  document.getElementById('m-notas').value = rq.notas || '';
+
+  document.getElementById('overlay').classList.add('open');
+}
+
+function cerrarModal(e) {
+  if (e && e.target !== document.getElementById('overlay')) return;
+  document.getElementById('overlay').classList.remove('open');
+  rqActiva = null;
+}
+
+function guardarModal() {
+  if (!rqActiva) return;
+  rqActiva.estado = document.getElementById('m-estado').value;
+  rqActiva.responsable_compras = document.getElementById('m-responsable').value;
+  rqActiva.notas = document.getElementById('m-notas').value;
+  rqActiva.ultima_actualizacion = ahora();
+  renderTabla();
+  actualizarKPIs();
+  document.getElementById('overlay').classList.remove('open');
+}
+
+function resetFiltros() {
+  ['f-buscar','f-estado','f-especialidad','f-solicitante','f-tipo'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el.tagName === 'INPUT') el.value = ''; else el.selectedIndex = 0;
+  });
+  filtrar();
+}
+
+// ── EXPORTAR CSV ────────────────────────────────────────────
+function exportarCSV() {
+  if (!DATA) return alert('Carga primero el JSON');
+  const cols = ['consecutivo','fecha_requisicion','solicitante','especialidad','tipo_requerimiento',
+                 'contrato','planta','centro_costo','cwa','cwp','fecha_requerida','total_items',
+                 'estado','responsable_compras','notas','ultima_actualizacion'];
+  const header = cols.join(';');
+  const rows = DATA.requisiciones.map(r =>
+    cols.map(c => '"'+(r[c]||'').toString().replace(/"/g,'""')+'"').join(';'));
+  const csv = '\uFEFF' + [header, ...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+  a.download = 'requisiciones_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+}
+
+// ── GUARDAR JSON ─────────────────────────────────────────────
+function guardarJSON() {
+  if (!DATA) return alert('Carga primero el JSON');
+  DATA.generado = ahora();
+  const json = JSON.stringify(DATA, null, 2);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], {type:'application/json'}));
+  a.download = 'requisiciones.json';
+  a.click();
+}
+
+function ahora() {
+  return new Date().toLocaleString('es-CO', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+</script>
+</body>
+</html>
